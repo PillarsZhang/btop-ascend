@@ -61,19 +61,20 @@ namespace Gpu::Ascend {
 			const bool valid_power = power and power(card, chip, &watts_tenths) == 0 and watts_tenths >= 0;
 			const bool valid_temp = temperature and temperature(card, chip, &degrees) == 0 and degrees >= -40 and degrees <= 150;
 
-			// Keep graph histories safe on the first failure and retain the last good reading thereafter.
+			gpu.valid = {valid_usage, valid_memory, valid_power, valid_temp};
 			auto& history = gpu.gpu_percent.at("gpu-totals");
-			history.push_back(valid_usage ? usage : (history.empty() ? 0 : history.back()));
+			history.push_back(valid_usage ? usage : 0);
 			if (valid_memory) {
 				gpu.mem_total = hbm.size << 20;
 				gpu.mem_used = hbm.used << 20;
 			}
-			if (valid_power) gpu.pwr_usage = watts_tenths * 100LL;
+			gpu.pwr_usage = valid_power ? watts_tenths * 100LL : 0;
 			if (valid_temp) gpu.temp.push_back(degrees);
-			gpu.gpu_percent.at("gpu-vram-totals").push_back(gpu.mem_total ? gpu.mem_used * 100 / gpu.mem_total : 0);
+			gpu.gpu_percent.at("gpu-vram-totals").push_back(valid_memory ? gpu.mem_used * 100 / gpu.mem_total : 0);
 			gpu.gpu_percent.at("gpu-pwr-totals").push_back(std::clamp(gpu.pwr_usage * 100 / gpu.pwr_max_usage, 0LL, 100LL));
 
-			device.degraded = !(valid_usage and valid_memory and valid_power and valid_temp);
+			device.degraded = (utilization and !valid_usage) or (memory and !valid_memory)
+				or (power and !valid_power) or (temperature and !valid_temp);
 			if (device.degraded != degraded) {
 				if (device.degraded) Logger::warning("DCMI {}:{} incomplete sample, retaining available readings", card, chip);
 				else Logger::info("DCMI {}:{} sampling recovered", card, chip);

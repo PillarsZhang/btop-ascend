@@ -15,7 +15,12 @@ int dcmi_get_card_num_list(int *n, int *ids, int max) {
 int dcmi_get_device_num_in_card(int id, int *n) { *n = 1; return 0; }
 int dcmi_get_device_power_info(int id, int chip, int *p) {
     static int counter;
-    if (!id) return -1;
+    static int first;
+    if (!id) {
+        if (++first <= 3 || first == 6) return -1;
+        *p = 824;
+        return 0;
+    }
     *p = 770 + counter++ % 10;
     return 0;
 }
@@ -66,7 +71,9 @@ def main():
             raise SystemExit("Expected two DCMI panels")
         if len(set(re.findall(r"77\.\d\s*W", screen))) < 2:
             raise SystemExit("Second card stopped refreshing after first card failed")
-        print("DCMI partial failure and live refresh passed")
+        if not re.search(r"PWR[^W]*N/A.*82\.4\s*W.*PWR[^W]*N/A.*82\.4\s*W", screen, re.S):
+            raise SystemExit("Missing power failure or recovery indication")
+        print("DCMI failure, recovery and independent refresh passed")
 
 
 if __name__ == "__main__":

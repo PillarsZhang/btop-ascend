@@ -177,6 +177,11 @@ namespace Gpu {
 
 		gpu_info_supported supported_functions;
 
+		// Availability can change between samples even on supported hardware.
+		struct {
+			bool usage = true, memory = true, power = true, temperature = true;
+		} valid;
+
 		// vector<proc_info> graphics_processes = {}; // TODO
 		// vector<proc_info> compute_processes = {};
 	};
