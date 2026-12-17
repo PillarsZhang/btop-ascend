@@ -2,6 +2,7 @@ name: Ascend DCMI
 on:
   push:
     branches: ['**']
+    tags: ['v*-ascend.*']
   pull_request:
   workflow_dispatch:
 
@@ -56,3 +57,36 @@ jobs:
           name: btop-ascend-linux-${{ runner.arch }}
           path: btop-ascend-linux-*.tar.gz*
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: telemetry
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify archives and publish the tested tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-ascend\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          gh run download "$GITHUB_RUN_ID" --pattern 'btop-ascend-linux-*' --dir packages
+          archives=()
+          for arch in aarch64 x86_64; do
+            files=(packages/*/btop-ascend-linux-"$arch".tar.gz)
+            test "${#files[@]}" -eq 1
+            cp "${files[0]}" "${files[0]}.sha256" .
+            archive=$(basename "${files[0]}")
+            sha256sum -c "$archive.sha256"
+            archives+=("$archive")
+          done
+          sha256sum "${archives[@]}" > SHA256SUMS
+          flags=()
+          if [[ "$TAG" == *-rc.* ]]; then flags+=(--prerelease); else flags+=(--latest); fi
+          gh release create "$TAG" --verify-tag --title "btop-ascend $TAG" "${flags[@]}" \
+            --notes "Linux ARM64 and x86-64 builds for glibc 2.34 or newer. Failed DCMI readings display N/A and recover automatically. Power percentages use an estimated reference. Hardware validation covers ARM64 with eight Ascend 910B2 devices. Both architectures run simulated failure and recovery tests. See the [setup guide](https://github.com/$GH_REPO/blob/$TAG/README.md) and [build results](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)." \
+            "${archives[@]}" SHA256SUMS
