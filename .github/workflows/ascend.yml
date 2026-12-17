@@ -19,7 +19,27 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build with GPU support
-        run: make -j2 CXX=g++-14 CC=gcc-14 GPU_SUPPORT=true
+        run: |
+          docker run --rm -v "$PWD:/workspace" -w /workspace almalinux:9.5 bash -eu -c '
+            cat >/etc/yum.repos.d/btop.repo <<EOF
+          [vault-base]
+          name=AlmaLinux BaseOS
+          baseurl=https://vault.almalinux.org/9.5/BaseOS/\$basearch/os/
+          gpgcheck=1
+          gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-9
+          [vault-app]
+          name=AlmaLinux AppStream
+          baseurl=https://vault.almalinux.org/9.5/AppStream/\$basearch/os/
+          gpgcheck=1
+          gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-9
+          EOF
+            dnf --disablerepo="*" --enablerepo="vault-*" install -y gcc-toolset-14-gcc-c++ make git
+            export PATH="/opt/rh/gcc-toolset-14/root/usr/bin:$PATH"
+            make -j2 GPU_SUPPORT=true LDFLAGS="-static-libstdc++ -static-libgcc"
+            ./bin/btop --version
+          '
+          required=$(readelf -V bin/btop | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
+          test "$(printf '%s\n' "$required" GLIBC_2.34 | sort -V | tail -1)" = GLIBC_2.34
       - name: Verify startup and partial DCMI failure
         run: |
           ./bin/btop --version
