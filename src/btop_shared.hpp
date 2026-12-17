@@ -177,9 +177,12 @@ namespace Gpu {
 
 		gpu_info_supported supported_functions;
 
+		bool is_ascend = false;
+		int ai_core_percent = -1; // Independent of overall NPU utilization.
+
 		// Availability can change between samples even on supported hardware.
 		struct {
-			bool usage = true, memory = true, power = true, temperature = true;
+			bool usage = true, memory = true, power = true, temperature = true, bandwidth = true;
 		} valid;
 
 		// vector<proc_info> graphics_processes = {}; // TODO

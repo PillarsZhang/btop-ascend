@@ -26,8 +26,28 @@ int dcmi_get_device_power_info(int id, int chip, int *p) {
 }
 int dcmi_get_device_temperature(int id, int chip, int *t) { *t = 52; return 0; }
 int dcmi_get_device_utilization_rate(int id, int chip, int type, unsigned *u) {
-    if (!id || type != 2) return -1;
-    *u = 33; return 0;
+    if (type == 13) {
+        static int reads;
+        if (!id && ++reads <= 3) return -1;
+        *u = id ? 91 : 0;
+        return 0;
+    }
+    if (type != 2) return -1;
+    *u = id ? 33 : 74;
+    return 0;
+}
+struct hbm_info {
+    unsigned long long size;
+    unsigned int freq;
+    unsigned long long used;
+    int temp;
+    unsigned int bandwidth;
+};
+int dcmi_get_device_hbm_info(int id, int chip, struct hbm_info *h) {
+    h->size = 65536;
+    h->used = 16384;
+    h->bandwidth = id ? 46 : 101;
+    return 0;
 }
 """
 
@@ -73,7 +93,13 @@ def main():
             raise SystemExit("Second card stopped refreshing after first card failed")
         if not re.search(r"PWR[^W]*N/A.*82\.4\s*W.*PWR[^W]*N/A.*82\.4\s*W", screen, re.S):
             raise SystemExit("Missing power failure or recovery indication")
-        print("DCMI failure, recovery and independent refresh passed")
+        for pattern in (r"UTL[^%]*91\s*%\s*AI Core\s*33\s*%",
+                        r"UTL[^%]*N/A\s*AI Core\s*74\s*%",
+                        r"UTL[^%]*\s0\s*%\s*AI Core\s*74\s*%",
+                        r"Bandwidth:[^%]*46\s*%", r"Bandwidth:[^%]*N/A"):
+            if not re.search(pattern, screen):
+                raise SystemExit(f"Missing independent DCMI reading for {pattern}")
+        print("DCMI utilization, HBM bandwidth and failure recovery passed")
 
 
 if __name__ == "__main__":

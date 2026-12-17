@@ -9,7 +9,7 @@ shown_gpus = "ascend"
 shown_boxes = "gpu0 gpu1"
 ```
 
-Panels gpu0 through gpu7 reuse the GPU interface. GPU utilization represents AI Core usage and VRAM represents HBM. Failed live readings show N/A until sampling recovers. Graphs and aggregates can undercount during failures. Power percentages use an estimated reference. Avoid using these readings for automated alerts.
+Panels gpu0 through gpu7 reuse the GPU interface. For Ascend, NPU rows and the main graph show overall utilization (UTL). Dedicated panels also show AI Core occupancy and HBM bandwidth alongside memory usage. UTL and AI Core are independent. If the driver cannot report UTL, the live value shows N/A. Failed live readings show N/A until sampling recovers. Graphs and aggregates can undercount during failures. Power percentages use an estimated reference. Avoid using these readings for automated alerts.
 
 The Ascend workflow uses a simulated driver on Linux x86-64 and ARM64. Validate releases separately on real hardware. Run the smoke test with `python3 tests/ascend_smoke.py` after building on a clean Linux host without an Ascend driver.
 

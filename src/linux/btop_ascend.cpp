@@ -52,16 +52,22 @@ namespace Gpu::Ascend {
 
 		void sample(Device& device, gpu_info& gpu) {
 			const auto [card, chip, degraded] = device;
-			unsigned int usage{};
+			constexpr int npu_overall = 13, ai_core = 2;
+			unsigned int usage{}, core{};
 			int watts_tenths{}, degrees{};
 			HbmInfo hbm{};
-			const bool valid_usage = utilization and utilization(card, chip, 2, &usage) == 0 and usage <= 100;
-			const bool valid_memory = memory and memory(card, chip, &hbm) == 0 and hbm.size > 0
+			const bool valid_usage = utilization and utilization(card, chip, npu_overall, &usage) == 0 and usage <= 100;
+			const bool valid_core = utilization and utilization(card, chip, ai_core, &core) == 0 and core <= 100;
+			const bool got_hbm = memory and memory(card, chip, &hbm) == 0;
+			const bool valid_bandwidth = got_hbm and hbm.bandwidth <= 100;
+			const bool valid_memory = got_hbm and hbm.size > 0
 				and hbm.size < (1ULL << 32) and hbm.used <= hbm.size;
 			const bool valid_power = power and power(card, chip, &watts_tenths) == 0 and watts_tenths >= 0;
 			const bool valid_temp = temperature and temperature(card, chip, &degrees) == 0 and degrees >= -40 and degrees <= 150;
 
-			gpu.valid = {valid_usage, valid_memory, valid_power, valid_temp};
+			gpu.valid = {valid_usage, valid_memory, valid_power, valid_temp, valid_bandwidth};
+			gpu.ai_core_percent = valid_core ? static_cast<int>(core) : -1;
+			if (memory) gpu.mem_utilization_percent.push_back(valid_bandwidth ? hbm.bandwidth : 0);
 			auto& history = gpu.gpu_percent.at("gpu-totals");
 			history.push_back(valid_usage ? usage : 0);
 			if (valid_memory) {
@@ -73,7 +79,7 @@ namespace Gpu::Ascend {
 			gpu.gpu_percent.at("gpu-vram-totals").push_back(valid_memory ? gpu.mem_used * 100 / gpu.mem_total : 0);
 			gpu.gpu_percent.at("gpu-pwr-totals").push_back(std::clamp(gpu.pwr_usage * 100 / gpu.pwr_max_usage, 0LL, 100LL));
 
-			device.degraded = (utilization and !valid_usage) or (memory and !valid_memory)
+			device.degraded = (utilization and (!valid_usage or !valid_core)) or (memory and (!valid_memory or !valid_bandwidth))
 				or (power and !valid_power) or (temperature and !valid_temp);
 			if (device.degraded != degraded) {
 				if (device.degraded) Logger::warning("DCMI {}:{} incomplete sample, retaining available readings", card, chip);
@@ -138,8 +144,9 @@ namespace Gpu::Ascend {
 				gpu_names.push_back(name + " " + std::to_string(ids[i]) + (n > 1 ? ":" + std::to_string(chip) : ""));
 				devices.push_back({ids[i], chip});
 				auto& gpu = gpus.emplace_back();
+				gpu.is_ascend = true;
 				gpu.supported_functions = {
-					.gpu_utilization = utilization != nullptr, .mem_utilization = false,
+					.gpu_utilization = utilization != nullptr, .mem_utilization = memory != nullptr,
 					.gpu_clock = false, .mem_clock = false, .pwr_usage = power != nullptr,
 					.pwr_state = false, .temp_info = temperature != nullptr,
 					.mem_total = memory != nullptr, .mem_used = memory != nullptr,
