@@ -1,0 +1,26 @@
+name: Ascend DCMI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  telemetry:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build with GPU support
+        run: make -j2 CXX=g++-14 CC=gcc-14 GPU_SUPPORT=true
+      - name: Verify startup and partial DCMI failure
+        run: |
+          ./bin/btop --version
+          python3 tests/ascend_smoke.py
