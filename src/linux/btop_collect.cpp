@@ -404,6 +404,7 @@ namespace Shared {
 		if (shown_gpus.contains("intel")) {
 			Gpu::Intel::init();
 		}
+		if (shown_gpus.contains("ascend")) Gpu::Ascend::init();
 
 		if (not Gpu::gpu_names.empty()) {
 			for (auto const& [key, _] : Gpu::gpus[0].gpu_percent)
@@ -1667,7 +1668,7 @@ namespace Gpu {
 
 			if (device_count > 0) {
 				gpus.resize(gpus.size() + device_count);
-				gpu_names.resize(gpus.size() + device_count);
+				gpu_names.resize(gpus.size());
 
 				initialized = true;
 
@@ -1951,7 +1952,7 @@ namespace Gpu {
 			device_count = 1;
 
 			gpus.resize(gpus.size() + device_count);
-			gpu_names.resize(gpus.size() + device_count);
+			gpu_names.resize(gpus.size());
 
 			if (gpu_device_name) {
 				gpu_names[Nvml::device_count + Rsmi::device_count + Asysfs::device_count] = string(gpu_device_name);
@@ -2222,6 +2223,7 @@ namespace Gpu {
 		Rsmi::collect<0>(gpus.data() + Nvml::device_count); // size = Rsmi::device_count
 		Asysfs::collect<0>(gpus.data() + Nvml::device_count + Rsmi::device_count); // size = Asysfs::device_count
 		Intel::collect<0>(gpus.data() + Nvml::device_count + Rsmi::device_count + Asysfs::device_count); // size = Intel::device_count
+		Ascend::collect();
 
 		//* Calculate average usage
 		long long avg = 0;

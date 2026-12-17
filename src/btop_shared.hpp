@@ -190,6 +190,13 @@ namespace Gpu {
 	namespace Asysfs {
 		extern bool shutdown();
 	}
+	#ifdef __linux__
+	namespace Ascend {
+		void init();
+		void shutdown();
+		void collect();
+	}
+	#endif
 	#ifdef __APPLE__
 	namespace AppleSilicon {
 		extern bool shutdown();

@@ -102,6 +102,12 @@ endif
 ifeq ($(PLATFORM_LC)$(ARCH),macosarm64)
 	GPU_SUPPORT := true
 endif
+ifneq ($(filter linuxarm64 linuxaarch64,$(PLATFORM_LC)$(ARCH)),)
+	ifneq ($(STATIC),true)
+		GPU_SUPPORT := true
+		INTEL_GPU_SUPPORT := true
+	endif
+endif
 ifneq ($(GPU_SUPPORT),true)
 	GPU_SUPPORT := false
 endif
