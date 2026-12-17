@@ -1,3 +1,22 @@
+# btop-ascend (preview)
+
+Community fork of [btop](https://github.com/aristocratos/btop) with Linux Ascend NPU monitoring via DCMI. Verified on Linux ARM64 with eight Ascend 910B2 devices and driver 26.1.1. The original upstream documentation follows below.
+
+Build with a C++23 compiler using `make -j2 GPU_SUPPORT=true`. Run `./bin/btop` on a host with the Ascend driver installed. Add `ascend` to the existing `shown_gpus` list and restart. For two dedicated panels, use these settings in `~/.config/btop/btop.conf`.
+
+```ini
+shown_gpus = "ascend"
+shown_boxes = "gpu0 gpu1"
+```
+
+Panels gpu0 through gpu7 reuse the GPU interface. GPU utilization represents AI Core usage and VRAM represents HBM. Failed readings can show zero until the first valid sample or retain a previous value. Power percentages use an estimated reference. Avoid using these readings for automated alerts.
+
+The Ascend workflow uses a simulated driver on Linux x86-64 and ARM64. Validate releases separately on real hardware. Run the smoke test with `python3 tests/ascend_smoke.py` after building on a clean Linux host without an Ascend driver.
+
+**Acknowledgements** — Thanks to [aristocratos/btop](https://github.com/aristocratos/btop) for the monitor and to [youyve/nputop](https://github.com/youyve/nputop) for its [DCMI implementation](https://github.com/youyve/nputop/blob/de83531/nputop/api/libdcmi.py). We used it as a reference for device enumeration, AI Core selection, HBM units and power conversion. btop reads libdcmi directly and runs without Python or nputop.
+
+---
+
 # ![btop++](Img/logo.png)
 
 <a href="https://repology.org/project/btop/versions">
